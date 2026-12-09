@@ -185,8 +185,8 @@ func ReturningClauseBuilder(c clause.Clause, builder clause.Builder) {
 func LimitClauseBuilder(c clause.Clause, builder clause.Builder) {
 	if limit, ok := c.Expression.(clause.Limit); ok {
 		// Convert LIMIT to Oracle FETCH syntax
-		if stmt, ok := builder.(*gorm.Statement); ok {
-			buildOracleFetchLimit(limit, builder, stmt)
+		if _, ok := builder.(*gorm.Statement); ok {
+			buildOracleFetchLimit(limit, builder)
 		}
 	}
 }
@@ -238,22 +238,9 @@ func ValuesClauseBuilder(c clause.Clause, builder clause.Builder) {
 }
 
 // buildOracleFetchLimit builds Oracle FETCH clause (Oracle 12c+)
-func buildOracleFetchLimit(limit clause.Limit, builder clause.Builder, stmt *gorm.Statement) {
-	// Check if ORDER BY exists when we have LIMIT/OFFSET
+func buildOracleFetchLimit(limit clause.Limit, builder clause.Builder) {
 	hasLimit := limit.Limit != nil && *limit.Limit >= 0
 	hasOffset := limit.Offset > 0
-
-	if hasLimit || hasOffset {
-		if _, hasOrderBy := stmt.Clauses["ORDER BY"]; !hasOrderBy {
-			builder.WriteString("ORDER BY ")
-			if stmt.Schema != nil && stmt.Schema.PrioritizedPrimaryField != nil {
-				builder.WriteQuoted(stmt.Schema.PrioritizedPrimaryField.DBName)
-				builder.WriteString(" ")
-			} else {
-				builder.WriteString("1 ")
-			}
-		}
-	}
 
 	// Build OFFSET clause if specified
 	if hasOffset {
